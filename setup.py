@@ -28,8 +28,8 @@ install_requires = [
     "torch>=2.2.0",            # phonet depends on torch; keep a reasonable floor
     "phonet>=0.3.7",           # Phonological features
 
-    # Praat backend (recommended) for Phonation
-    "praat-parselmouth>=0.4.5",
+    # ANDSpeak fork: Praat/Parselmouth (GPL-3.0) removed; formants come from the
+    # andspeak-metrics package, installed separately.
 ]
 
 

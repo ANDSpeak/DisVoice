@@ -2,7 +2,6 @@
 import os
 import numpy as np
 import sys
-import parselmouth
 PATH = os.path.dirname(os.path.realpath(__file__))
 
 
@@ -40,6 +39,7 @@ def praat_vuv(audio_filaname, resultsp, resultst, time_stepF0=0, minf0=75, maxf0
 	:param averageVUVPeriod: half of this value will be taken to be the amount to which a voiced interval will extend beyond its initial and final points, default is 0.01
 	:returns: nothing
 	"""
+	raise NotImplementedError("The ANDSpeak DisVoice fork does not call Praat; use pitch_method='rapt'")
 	if sys.platform.find('win')>=0:
 		command='/praat.exe --run '+PATH+'/vuv_praat.praat '
 	else:
@@ -54,42 +54,24 @@ def praat_vuv(audio_filaname, resultsp, resultst, time_stepF0=0, minf0=75, maxf0
 
 def praat_formants(audio_filename):
 	"""
-	Extract F1 and F2 formants from the given audio file using Praat (via Parselmouth).
-	
-	:param audio_file: Path to the audio file (WAV format).
+	Extract F1 and F2 formants every 20 ms (ANDSpeak fork).
+
+	Uses ANDSpeak's own LPC formant tracker (andspeak_metrics) instead of Praat via
+	Parselmouth, so that no GPL-licensed code is loaded. Output format is unchanged:
+	two arrays of F1 and F2 values in Hz, frames without a value removed.
+
+	:param audio_filename: Path to the audio file (WAV format).
 	:returns: Tuple of F1 and F2 arrays
 	"""
-	# Load the sound
-	snd = parselmouth.Sound(audio_filename)
-	
-	# Extract the formant object using Burg's method
-	formant = snd.to_formant_burg(time_step=0.02, max_number_of_formants=5, maximum_formant=5500)
+	try:
+		from andspeak_metrics.formants import track_formants
+	except ImportError as e:
+		raise ImportError("This DisVoice fork needs the andspeak-metrics package for formant extraction") from e
 
-	# Prepare arrays to store the formant frequencies
-	formant_list_f1 = []
-	formant_list_f2 = []
-	
-	# Loop over the duration of the sound to get formants for each time slice
-	for t in np.arange(0, snd.duration, 0.02):  # 0.02 is the time step
-		try:
-			f1 = formant.get_value_at_time(1, t)  # F1 (first formant)
-			f2 = formant.get_value_at_time(2, t)  # F2 (second formant)
-			formant_list_f1.append(f1)
-			formant_list_f2.append(f2)
-		except:
-			formant_list_f1.append(None)
-			formant_list_f2.append(None)
-
-	# Convert to numpy arrays, handling possible None values
-	f1_array = np.array([f if f is not None else np.nan for f in formant_list_f1])
-	f2_array = np.array([f if f is not None else np.nan for f in formant_list_f2])
-
-	# Filter out NaN values in F1 and F2
-	f1_filtered = f1_array[np.isfinite(f1_array)]
-	f2_filtered = f2_array[np.isfinite(f2_array)]
-
-	return f1_filtered, f2_filtered
-
+	tracks = track_formants(audio_filename, max_formants=5, max_formant=5500.0, step=0.02)
+	f1_array = tracks["F1"]
+	f2_array = tracks["F2"]
+	return f1_array[np.isfinite(f1_array)], f2_array[np.isfinite(f2_array)]
 
 
 def read_textgrid_trans(file_textgrid, data_audio, fs, win_trans=0.04):
